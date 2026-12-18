@@ -9,8 +9,8 @@ lidars:
       aggregate_num: 20                               #Aggregate number
 
       frame_id: seyond                                #Frame id
-      packet_topic: /iv_packets                       #Packet topic
-      frame_topic: /iv_points                         #Frame topic
+      packet_topic: /seyond_packets                   #Packet topic
+      frame_topic: /seyond_points                     #Frame topic
 
       lidar_name: seyond                              #Lidar name
       lidar_ip: 172.168.1.10                          #Lidar ip
@@ -25,7 +25,7 @@ lidars:
 
       pcap_file: ''                                   #Pcap file
       inno_pc_file: ''                                #Replay a recorded .inno_pc file instead of the live lidar (speed: packet_rate, 10000 = 1.0x)
-      loop_mode: false                                #inno_pc_file: replay endlessly
+      loop_mode: true                                 #inno_pc_file: replay endlessly
       hv_table_file: ''                               #HV table file, for generic lidar's pcap file
       packet_rate: 10000                              #Packet rate
       file_rewind: 0                                  #File rewind
