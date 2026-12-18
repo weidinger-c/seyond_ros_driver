@@ -106,6 +106,25 @@ class YamlTools {
         tmp_config.roll = lidar_config["lidar"]["roll"].as<double>(0.0);
         tmp_config.transform_matrix = lidar_config["lidar"]["transform_matrix"].as<std::string>("");
 
+        // scan_id_filter: { ranges: [ {gt, gte, lt, lte, modulo}, ... ] }
+        // Same syntax as the "ranges" filter of pointcloud_filter/attribute_filter.
+        const YAML::Node ranges = lidar_config["lidar"]["scan_id_filter"]["ranges"];
+        if (ranges && ranges.IsSequence()) {
+          for (const auto &r : ranges) {
+            ScanIdRange range;
+            range.gt = r["gt"].as<double>(range.gt);
+            range.gte = r["gte"].as<double>(range.gte);
+            range.lt = r["lt"].as<double>(range.lt);
+            range.lte = r["lte"].as<double>(range.lte);
+            range.modulo = r["modulo"].as<int32_t>(0);
+            if (range.modulo < 0) {
+              std::cerr << "scan_id_filter: modulo must be >= 0, ignoring it" << std::endl;
+              range.modulo = 0;
+            }
+            tmp_config.scan_id_ranges.push_back(range);
+          }
+        }
+
         lidar_configs.push_back(tmp_config);
       }
     } else {

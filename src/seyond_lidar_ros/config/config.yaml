@@ -42,3 +42,11 @@ lidars:
       roll: 0.0                                       #Roll  unit: rad (-2pi, 2pi)
 
       transform_matrix: ''                            #Transformation matrix string
+
+      # Optional scan line filter: keep a point if its scan_id matches ANY range.
+      # Each range: gt/gte/lt/lte bounds (AND'd), modulo: keep if scan_id % modulo == 0 (0 = all).
+      # scan_id_filter:
+      #   ranges:
+      #     - {gt: 100}
+      #     - {gt: 0, lte: 36, modulo: 3}
+      #     - {gt: 36, lte: 100, modulo: 2}

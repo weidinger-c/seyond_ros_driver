@@ -40,6 +40,7 @@ USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <mutex>
 #include <fstream>
 #include <condition_variable>
+#include <limits>
 
 
 #include "point_types.h"
@@ -60,6 +61,16 @@ struct CommonConfig {
   std::string log_level;
   bool fusion_enable;
   std::string fusion_topic;
+};
+
+// One range of the scan_id filter. Same semantics as the pointcloud_filter attribute
+// filter: all bounds are AND'd, modulo keeps (int)scan_id % modulo == 0 (0 = keep all).
+struct ScanIdRange {
+  double gt{-std::numeric_limits<double>::infinity()};
+  double gte{-std::numeric_limits<double>::infinity()};
+  double lt{std::numeric_limits<double>::infinity()};
+  double lte{std::numeric_limits<double>::infinity()};
+  int32_t modulo{0};
 };
 
 struct LidarConfig {
@@ -101,6 +112,10 @@ struct LidarConfig {
   double yaw;
   double roll;
   std::string transform_matrix;
+
+  // scan_id filter: keep a point if its scan_id matches ANY of the ranges.
+  // Empty = keep all scan lines.
+  std::vector<ScanIdRange> scan_id_ranges;
 };
 
 struct TransformParam {
@@ -196,6 +211,11 @@ class DriverLidar {
   bool transform_degree_flag_{false};
 
   RingIdConverterInterface *ring_id_converter_{nullptr};
+
+  // scan_id filter, compiled from param_.scan_id_ranges: keep_scan_id_[scan_id] != 0 -> keep.
+  // Empty = filter disabled.
+  std::vector<uint8_t> keep_scan_id_;
+  void init_scan_id_filter();
 };
 
 }  // namespace seyond

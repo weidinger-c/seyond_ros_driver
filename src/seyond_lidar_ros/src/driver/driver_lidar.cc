@@ -138,6 +138,7 @@ DriverLidar::DriverLidar(const LidarConfig& lidar_config) {
   param_ = lidar_config;
   init_transform_matrix();
   input_parameter_check();
+  init_scan_id_filter();
 
   if (param_.hv_table_file.size() > 0) {
     std::ifstream ifs(param_.hv_table_file, std::ios::binary);
@@ -165,6 +166,29 @@ DriverLidar::DriverLidar(const LidarConfig& lidar_config) {
 DriverLidar::~DriverLidar() {
   stop_lidar();  // make sure that lidar_handle_ has been closed
   data_buffer.clear();
+}
+
+void DriverLidar::init_scan_id_filter() {
+  keep_scan_id_.clear();
+  if (param_.scan_id_ranges.empty()) {
+    return;
+  }
+  // scan_id is a uint16 in the published point, so a lookup table covers every value
+  keep_scan_id_.assign(UINT16_MAX + 1, 0);
+  uint32_t kept = 0;
+  for (uint32_t id = 0; id <= UINT16_MAX; ++id) {
+    const double v = static_cast<double>(id);
+    for (const auto &r : param_.scan_id_ranges) {
+      if (v > r.gt && v >= r.gte && v < r.lt && v <= r.lte &&
+          (r.modulo == 0 || static_cast<int64_t>(id) % r.modulo == 0)) {
+        keep_scan_id_[id] = 1;
+        break;
+      }
+    }
+    if (id < 256) kept += keep_scan_id_[id];
+  }
+  inno_log_info("%s: scan_id filter enabled with %zu range(s), keeps %u of scan_ids 0..255",
+                param_.lidar_name.c_str(), param_.scan_id_ranges.size(), kept);
 }
 
 void DriverLidar::init_transform_matrix() {
@@ -597,6 +621,14 @@ void DriverLidar::point_xyz_data_parse(bool is_use_refl, uint32_t point_num, Poi
   // its 1st return via has_2nd_return / dist_2nd_return (r2 - r1). A 2nd return
   // is published as a normal point only if there is no valid 1st return to
   // attach it to (no 1st return, or the 1st return is outside the range limits).
+  auto scan_id_ok = [this](PointType p) {
+    if (keep_scan_id_.empty()) return true;
+    uint16_t id = p->scan_id;  // the value published as scan_id, see fill_point()
+    if constexpr (std::is_same<PointType, const InnoXyzPoint *>::value) {
+      if (param_.enable_falcon_ring) id = p->ring_id;
+    }
+    return keep_scan_id_[id] != 0;
+  };
   auto in_range = [this](PointType p) { return p->radius <= param_.max_range && p->radius >= param_.min_range; };
   auto is_2nd_of = [](PointType second, PointType first) {
     return second->multi_return && !first->multi_return && second->channel == first->channel &&
@@ -607,6 +639,14 @@ void DriverLidar::point_xyz_data_parse(bool is_use_refl, uint32_t point_num, Poi
     PointType second = nullptr;
     if (!point_ptr->multi_return && i + 1 < point_num && is_2nd_of(point_ptr + 1, point_ptr)) {
       second = point_ptr + 1;
+    }
+
+    // both returns of a beam share the scan line, so the pair is kept or dropped together
+    if (!scan_id_ok(point_ptr)) {
+      if (second) {
+        ++i, ++point_ptr;
+      }
+      continue;
     }
 
     SeyondPoint point;
