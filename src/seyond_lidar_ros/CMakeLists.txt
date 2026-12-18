@@ -206,9 +206,19 @@ if($ENV{ROS_VERSION} MATCHES "1")
   )
 
 
+  # seyond_2nd_return_node: publishes the 2nd returns encoded in the driver cloud as own cloud
+  add_executable(seyond_2nd_return_node
+    node/seyond_2nd_return_node.cc
+  )
+
+  target_link_libraries(seyond_2nd_return_node
+    ${catkin_LIBRARIES}
+  )
+
   install(TARGETS
     seyond_node
     seyond_test
+    seyond_2nd_return_node
     RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
     ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
     LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION})
