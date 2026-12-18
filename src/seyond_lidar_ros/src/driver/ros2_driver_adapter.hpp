@@ -270,6 +270,8 @@ class ROSNode {
     node_ptr_->get_parameter_or<bool>("continue_live", lidar_config.continue_live, false);
 
     node_ptr_->get_parameter_or<std::string>("pcap_file", lidar_config.pcap_file, "");
+    node_ptr_->get_parameter_or<std::string>("inno_pc_file", lidar_config.inno_pc_file, "");
+    node_ptr_->get_parameter_or<bool>("loop_mode", lidar_config.loop_mode, false);
     node_ptr_->get_parameter_or<std::string>("hv_table_file", lidar_config.hv_table_file, "");
     node_ptr_->get_parameter_or<int32_t>("packet_rate", lidar_config.packet_rate, 10000);
     node_ptr_->get_parameter_or<int32_t>("file_rewind", lidar_config.file_rewind, 0);

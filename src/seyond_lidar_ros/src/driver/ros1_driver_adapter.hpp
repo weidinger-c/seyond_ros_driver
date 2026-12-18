@@ -254,6 +254,8 @@ class ROSNode {
     private_nh_->param("continue_live", lidar_config.continue_live, false);
 
     private_nh_->param("pcap_file", lidar_config.pcap_file, std::string(""));
+    private_nh_->param("inno_pc_file", lidar_config.inno_pc_file, std::string(""));
+    private_nh_->param("loop_mode", lidar_config.loop_mode, false);
     private_nh_->param("hv_table_file", lidar_config.hv_table_file, std::string(""));
     private_nh_->param("packet_rate", lidar_config.packet_rate, 10000);
     private_nh_->param("file_rewind", lidar_config.file_rewind, 0);

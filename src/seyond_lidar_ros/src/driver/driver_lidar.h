@@ -95,6 +95,10 @@ struct LidarConfig {
   bool continue_live;
 
   std::string pcap_file;
+  // Replay a recorded .inno_pc file instead of a live lidar (takes precedence over pcap_file).
+  // Playback speed is set by packet_rate (10000 = 1.0x real time, 0 = as fast as possible).
+  std::string inno_pc_file;
+  bool loop_mode;  // inno_pc_file: replay endlessly
   std::string hv_table_file;
   int32_t packet_rate;
   int32_t file_rewind;
@@ -172,6 +176,7 @@ class DriverLidar {
   bool setup_lidar();
   int32_t lidar_live_process();
   int32_t pcap_playback_process();
+  int32_t inno_pc_playback_process();
   int32_t set_config_name_value();
   void start_check_datacallback_thread();
   void data_packet_parse(const InnoDataPacket *pkt);

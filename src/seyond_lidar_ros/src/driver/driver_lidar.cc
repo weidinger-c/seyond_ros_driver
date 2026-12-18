@@ -315,7 +315,12 @@ void DriverLidar::stop_lidar() {
 }
 
 bool DriverLidar::setup_lidar() {
-  if (param_.pcap_file.size() > 0) {
+  if (param_.inno_pc_file.size() > 0) {
+    // .inno_pc file replay
+    if (inno_pc_playback_process() != 0) {
+      return false;
+    }
+  } else if (param_.pcap_file.size() > 0) {
     // pcap replay
     if (param_.udp_port < 0) {
       inno_log_error("pcap playback mode, udp_port should be set!");
@@ -445,6 +450,20 @@ int32_t DriverLidar::pcap_playback_process() {
   lidar_handle_ = inno_lidar_open_ctx(param_.lidar_name.c_str(), &param);
   if (lidar_handle_ < 0) {
     inno_log_error("FATAL: Lidar %s invalid handle", param_.lidar_name.c_str());
+    return -1;
+  }
+  return 0;
+}
+
+int32_t DriverLidar::inno_pc_playback_process() {
+  // rewind: 0 = play once, < 0 = rewind endlessly
+  const int32_t rewind = param_.loop_mode ? -1 : 0;
+  inno_log_info("## inno_pc_file is %s, play_rate is %d, loop_mode %d ##", param_.inno_pc_file.c_str(),
+                param_.packet_rate, param_.loop_mode);
+  lidar_handle_ = inno_lidar_open_file(param_.lidar_name.c_str(), param_.inno_pc_file.c_str(), false,
+                                       param_.packet_rate, rewind, 0);
+  if (lidar_handle_ < 0) {
+    inno_log_error("FATAL: cannot open inno_pc_file %s", param_.inno_pc_file.c_str());
     return -1;
   }
   return 0;
@@ -682,6 +701,9 @@ void DriverLidar::lidar_message_callback(uint32_t from_remote, enum InnoMessageL
   const char *remote = "";
   if (from_remote) {
     remote = "REMOTE-";
+  }
+  if (code == INNO_MESSAGE_CODE_READ_FILE_END) {
+    inno_log_info("%s, reached end of file, playback finished", param_.lidar_name.c_str());
   }
   if (level == INNO_MESSAGE_LEVEL_WARNING) {
     inno_log_warning("%s%s level=%d, code=%d, message=%s", remote, inno_log_header_g[level], level, code, msg);

@@ -24,6 +24,8 @@ lidars:
       continue_live: false                            #Continue live
 
       pcap_file: ''                                   #Pcap file
+      inno_pc_file: ''                                #Replay a recorded .inno_pc file instead of the live lidar (speed: packet_rate, 10000 = 1.0x)
+      loop_mode: false                                #inno_pc_file: replay endlessly
       hv_table_file: ''                               #HV table file, for generic lidar's pcap file
       packet_rate: 10000                              #Packet rate
       file_rewind: 0                                  #File rewind

@@ -88,6 +88,8 @@ class YamlTools {
         tmp_config.continue_live = lidar_config["lidar"]["continue_live"].as<bool>(false);
 
         tmp_config.pcap_file = lidar_config["lidar"]["pcap_file"].as<std::string>("");
+        tmp_config.inno_pc_file = lidar_config["lidar"]["inno_pc_file"].as<std::string>("");
+        tmp_config.loop_mode = lidar_config["lidar"]["loop_mode"].as<bool>(false);
         tmp_config.hv_table_file = lidar_config["lidar"]["hv_table_file"].as<std::string>("");
         tmp_config.packet_rate = lidar_config["lidar"]["packet_rate"].as<int32_t>(10000);
         tmp_config.file_rewind = lidar_config["lidar"]["file_rewind"].as<int32_t>(0);
@@ -152,6 +154,8 @@ class YamlTools {
       "\tenable_imu_msg: %d\n"
       "\tcontinue_live: %d\n"
       "\tpcap_file: %s\n"
+      "\tinno_pc_file: %s\n"
+      "\tloop_mode: %d\n"
       "\thv_table_file: %s\n"
       "\tpacket_rate: %d\n"
       "\tfile_rewind: %d\n"
@@ -173,7 +177,8 @@ class YamlTools {
       lidar_config.reflectance_mode, lidar_config.multiple_return,
       lidar_config.enable_falcon_ring, lidar_config.enable_imu_msg,
       lidar_config.continue_live,
-      lidar_config.pcap_file.c_str(), lidar_config.hv_table_file.c_str(),
+      lidar_config.pcap_file.c_str(), lidar_config.inno_pc_file.c_str(), lidar_config.loop_mode,
+      lidar_config.hv_table_file.c_str(),
       lidar_config.packet_rate, lidar_config.file_rewind, lidar_config.max_range,
       lidar_config.min_range, lidar_config.name_value_pairs.c_str(), lidar_config.coordinate_mode,
       lidar_config.transform_enable, lidar_config.x, lidar_config.y, lidar_config.z, lidar_config.pitch,

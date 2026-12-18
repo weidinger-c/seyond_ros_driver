@@ -41,6 +41,8 @@
 
   <!-- the path of (tcpdump/wireshark) pcap file -->
   <arg name="pcap_file" default="" />
+  <arg name="inno_pc_file" default="" />
+  <arg name="loop_mode" default="false" />
   <!-- the path of hv table file -->
   <arg name="hv_table_file" default="" />
   <!-- the rate of packet -->
@@ -90,6 +92,8 @@
     <param name="continue_live" value="$(arg continue_live)"/>
 
     <param name="pcap_file" value="$(arg pcap_file)"/>
+    <param name="inno_pc_file" value="$(arg inno_pc_file)"/>
+    <param name="loop_mode" value="$(arg loop_mode)"/>
     <param name="hv_table_file" value="$(arg hv_table_file)"/>
     <param name="packet_rate" value="$(arg packet_rate)"/>
     <param name="file_rewind" value="$(arg file_rewind)"/>
