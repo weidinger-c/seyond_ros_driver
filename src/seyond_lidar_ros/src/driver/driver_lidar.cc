@@ -572,7 +572,11 @@ void DriverLidar::point_xyz_data_parse(bool is_use_refl, uint32_t point_num, Poi
     int32_t roi = point_ptr->in_roi == 3 ? (1 << 2) : 0;
     point.scan_idx = point_ptr->scan_idx;
     point.flags = point_ptr->channel | roi | (point_ptr->facet << 3);
-    point.is_2nd_return = point_ptr->is_2nd_return;
+    // Mark second returns of dual-return mode. The SDK conversion stores the
+    // return index (0: 1st, 1: 2nd) in multi_return. The raw is_2nd_return bit
+    // does NOT mean "second return" for compact packets (Robin W): there it is
+    // the "possible dusty point" flag, which is 0 for real second returns.
+    point.is_2nd_return = point_ptr->multi_return;
     // Offset of this point from the start of the frame, in nanoseconds.
     //
     // ts_start_us is an epoch time in microseconds held in a double, so near
