@@ -162,6 +162,8 @@ class DriverLidar {
   void data_packet_parse(const InnoDataPacket *pkt);
   template <typename PointType>
   void point_xyz_data_parse(bool is_use_refl, uint32_t point_num, PointType point_ptr);
+  template <typename PointType>
+  void fill_point(bool is_use_refl, PointType point_ptr, SeyondPoint *point);
 
  public:
   LidarConfig param_;

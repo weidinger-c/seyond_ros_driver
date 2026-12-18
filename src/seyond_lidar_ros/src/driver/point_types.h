@@ -36,11 +36,15 @@ struct EIGEN_ALIGN16 PointXYZIT {
   PCL_ADD_POINT4D;
   std::uint32_t timestamp;
   float intensity;
+  // Signed range of the 2nd return minus range of this (1st) return, in meters.
+  // Only valid if has_2nd_return == 1, otherwise 0. Negative values are possible
+  // (in "2 strongest" mode the 2nd return can be closer than the 1st).
+  float dist_2nd_return;
   std::uint8_t flags;
   std::uint8_t elongation;
   std::uint16_t scan_id;
   std::uint16_t scan_idx;
-  std::uint8_t is_2nd_return;
+  std::uint8_t has_2nd_return;  // 1: this beam also has a 2nd return (see dist_2nd_return)
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 };
 }  // namespace seyond
@@ -50,8 +54,9 @@ POINT_CLOUD_REGISTER_POINT_STRUCT(
     (float, x, x)(float, y, y)(float, z, z)
     (std::uint32_t, timestamp, timestamp)
     (float, intensity, intensity)
+    (float, dist_2nd_return, dist_2nd_return)
     (std::uint8_t, flags, flags)
     (std::uint8_t, elongation, elongation)
     (std::uint16_t, scan_id, scan_id)
     (std::uint16_t, scan_idx, scan_idx)
-    (std::uint8_t, is_2nd_return, is_2nd_return))
+    (std::uint8_t, has_2nd_return, has_2nd_return))

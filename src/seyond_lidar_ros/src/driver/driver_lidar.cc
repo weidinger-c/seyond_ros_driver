@@ -544,55 +544,93 @@ void DriverLidar::data_packet_parse(const InnoDataPacket *pkt) {
 }
 
 template <typename PointType>
+void DriverLidar::fill_point(bool is_use_refl, PointType point_ptr, SeyondPoint *point) {
+  if constexpr (std::is_same<PointType, const InnoEnXyzPoint *>::value) {
+    point->intensity =
+        is_use_refl ? static_cast<float>(point_ptr->reflectance) : static_cast<float>(point_ptr->intensity);
+  } else if constexpr (std::is_same<PointType, const InnoXyzPoint *>::value) {
+    point->intensity = static_cast<float>(point_ptr->refl);
+  }
+#ifdef ENABLE_XYZIT
+  if constexpr (std::is_same<PointType, const InnoEnXyzPoint *>::value) {
+    point->elongation = 0;
+    point->scan_id = point_ptr->scan_id;
+  } else if constexpr (std::is_same<PointType, const InnoXyzPoint *>::value) {
+    point->elongation = point_ptr->elongation;
+    if (param_.enable_falcon_ring) {
+      point->scan_id = point_ptr->ring_id;
+    } else {
+      point->scan_id = point_ptr->scan_id;
+    }
+  }
+  int32_t roi = point_ptr->in_roi == 3 ? (1 << 2) : 0;
+  point->scan_idx = point_ptr->scan_idx;
+  point->flags = point_ptr->channel | roi | (point_ptr->facet << 3);
+  point->has_2nd_return = 0;
+  point->dist_2nd_return = 0.0f;
+  // Offset of this point from the start of the frame, in nanoseconds.
+  //
+  // ts_start_us is an epoch time in microseconds held in a double, so near
+  // 1.8e15 it is only representable in steps of 0.25 us. A packet of this
+  // frame can therefore report a ts_start_us one step below frame_start_ts_,
+  // making the difference -0.25 us. Casting that negative value to uint32_t
+  // is undefined behaviour, and in practice wrapped around to 2^32 - 250,
+  // i.e. an apparent offset of about 4.29 seconds. Clamp into range instead:
+  // a point measured a fraction of a microsecond before the nominal frame
+  // start belongs at offset 0.
+  const double point_offset_ns =
+      ((current_pkt_ts_us_ - frame_start_ts_) + point_ptr->ts_10us * 10.0) * 1000.0;
+  point->timestamp = static_cast<uint32_t>(
+      std::min(std::max(point_offset_ns, 0.0), static_cast<double>(UINT32_MAX)));
+#endif
+  coordinate_transfer(point, param_.coordinate_mode, point_ptr->x, point_ptr->y, point_ptr->z);
+}
+
+template <typename PointType>
 void DriverLidar::point_xyz_data_parse(bool is_use_refl, uint32_t point_num, PointType point_ptr) {
+  // In dual-return mode the SDK emits the 2nd return of a beam (multi_return == 1)
+  // directly after the 1st return of the same beam (same channel, scan line and
+  // index). Note: the raw is_2nd_return bit is NOT the return index; for compact
+  // packets (Robin W) it is the "possible dusty point" flag.
+  //
+  // The 2nd return is not published as its own point. Instead it is attached to
+  // its 1st return via has_2nd_return / dist_2nd_return (r2 - r1). A 2nd return
+  // is published as a normal point only if there is no valid 1st return to
+  // attach it to (no 1st return, or the 1st return is outside the range limits).
+  auto in_range = [this](PointType p) { return p->radius <= param_.max_range && p->radius >= param_.min_range; };
+  auto is_2nd_of = [](PointType second, PointType first) {
+    return second->multi_return && !first->multi_return && second->channel == first->channel &&
+           second->scan_id == first->scan_id && second->scan_idx == first->scan_idx;
+  };
+
   for (uint32_t i = 0; i < point_num; ++i, ++point_ptr) {
-    SeyondPoint point;
-    if (point_ptr->radius > param_.max_range || point_ptr->radius < param_.min_range) {
-      continue;
+    PointType second = nullptr;
+    if (!point_ptr->multi_return && i + 1 < point_num && is_2nd_of(point_ptr + 1, point_ptr)) {
+      second = point_ptr + 1;
     }
 
-    if constexpr (std::is_same<PointType, const InnoEnXyzPoint *>::value) {
-      point.intensity =
-          is_use_refl ? static_cast<float>(point_ptr->reflectance) : static_cast<float>(point_ptr->intensity);
-    } else if constexpr (std::is_same<PointType, const InnoXyzPoint *>::value) {
-      point.intensity = static_cast<float>(point_ptr->refl);
-    }
+    SeyondPoint point;
+    if (in_range(point_ptr)) {
+      fill_point(is_use_refl, point_ptr, &point);
 #ifdef ENABLE_XYZIT
-    if constexpr (std::is_same<PointType, const InnoEnXyzPoint *>::value) {
-      point.elongation = 0;
-      point.scan_id = point_ptr->scan_id;
-    } else if constexpr (std::is_same<PointType, const InnoXyzPoint *>::value) {
-      point.elongation = point_ptr->elongation;
-      if (param_.enable_falcon_ring) {
-        point.scan_id = point_ptr->ring_id;
-      } else {
-        point.scan_id = point_ptr->scan_id;
+      if (second && in_range(second)) {
+        point.has_2nd_return = 1;
+        point.dist_2nd_return = second->radius - point_ptr->radius;
       }
-    }
-    int32_t roi = point_ptr->in_roi == 3 ? (1 << 2) : 0;
-    point.scan_idx = point_ptr->scan_idx;
-    point.flags = point_ptr->channel | roi | (point_ptr->facet << 3);
-    // Mark second returns of dual-return mode. The SDK conversion stores the
-    // return index (0: 1st, 1: 2nd) in multi_return. The raw is_2nd_return bit
-    // does NOT mean "second return" for compact packets (Robin W): there it is
-    // the "possible dusty point" flag, which is 0 for real second returns.
-    point.is_2nd_return = point_ptr->multi_return;
-    // Offset of this point from the start of the frame, in nanoseconds.
-    //
-    // ts_start_us is an epoch time in microseconds held in a double, so near
-    // 1.8e15 it is only representable in steps of 0.25 us. A packet of this
-    // frame can therefore report a ts_start_us one step below frame_start_ts_,
-    // making the difference -0.25 us. Casting that negative value to uint32_t
-    // is undefined behaviour, and in practice wrapped around to 2^32 - 250,
-    // i.e. an apparent offset of about 4.29 seconds. Clamp into range instead:
-    // a point measured a fraction of a microsecond before the nominal frame
-    // start belongs at offset 0.
-    const double point_offset_ns =
-        ((current_pkt_ts_us_ - frame_start_ts_) + point_ptr->ts_10us * 10.0) * 1000.0;
-    point.timestamp = static_cast<uint32_t>(
-        std::min(std::max(point_offset_ns, 0.0), static_cast<double>(UINT32_MAX)));
 #endif
-    coordinate_transfer(&point, param_.coordinate_mode, point_ptr->x, point_ptr->y, point_ptr->z);
+    } else if (second && in_range(second)) {
+      // 1st return filtered out, keep the 2nd one as the only return of this beam
+      fill_point(is_use_refl, second, &point);
+    } else {
+      if (second) {
+        ++i, ++point_ptr;
+      }
+      continue;
+    }
+    if (second) {
+      ++i, ++point_ptr;  // 2nd return consumed
+    }
+
     pcl_pc_ptr->points.push_back(point);
     ++pcl_pc_ptr->width;
     pcl_pc_ptr->height = 1;
